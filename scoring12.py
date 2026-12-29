@@ -5,6 +5,22 @@ from http.server import BaseHTTPRequestHandler,HTTPServer
 from collections import defaultdict
 import numpy as np,json,csv
 
+def select_reasons(base, facts):
+    """Keep the primary explanation and at most one amount-to-median comparison."""
+    selected = []
+    seen = set()
+    for text in [*base[:1], *facts, *base[1:]]:
+        # The whole-statement and past-only baselines can differ. In the short
+        # card use one comparison and leave the history in the detailed profile.
+        key = 'amount_median' if 'сумм' in text.lower() and 'медиан' in text.lower() else text
+        if key in seen:
+            continue
+        seen.add(key)
+        selected.append(text)
+        if len(selected) == 3:
+            break
+    return selected
+
 def score_complete(raw):
     obj,old,z,trace,o,internal=score(raw)
     rows=obj['rows'];counts=defaultdict(list)
@@ -24,10 +40,12 @@ def score_complete(raw):
         elif n['donors']>=5:fact.append(f"У получателя {int(n['donors'])} разных отправителей за период.")
         if m['history']>=3 and m['typical']>0:
             multiple=float(r['amount'])/m['typical']
-            if multiple>1.5:fact.append(f"Сумма в {multiple:.1f} раза выше обычной медианы отправителя.")
+            if multiple>1.5:
+                ratio=f"{multiple:.1f}".replace('.', ',')
+                fact.append(f"Сумма в {ratio} раза выше медианы предыдущих исходящих платежей отправителя.")
         if m['new']:fact.append('Получатель ранее не встречался в доступной истории отправителя.')
         if not fact:fact=[f"Разных получателей у отправителя за период — {int(n['payees'])}."]
-        why=list(dict.fromkeys([*r['reasons'][:1],*fact,*r['reasons'][1:]]))[:3]
+        why=select_reasons(r['reasons'],fact)
         v={name:r[name] for name in ['transaction_id','timestamp','sender_account','receiver_account','amount','alternative','check']}
         v.update(risk_score=int(points[k]),internal=float(internal[k]),level=level(points[k]),legacy=int(old[k]),
             reasons=why,flow=round(float(o['F'][k])*100,2),network=round(float(o['N'][k])*100,2),

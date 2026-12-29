@@ -56,3 +56,17 @@ dialog.expanded{width:790px;max-height:92vh}
 #revised:empty{display:none}#revised{background:#ebf8f5}
 #scenario #simDelta{font-weight:600;color:var(--mint);margin-bottom:0}
 @media(max-width:650px){.compare{grid-template-columns:1fr}#scenario{padding:14px}#scenario h2{font-size:16px}}
+
+#benchResults{margin:8px 0 12px;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+#benchResults summary{display:list-item;width:fit-content;max-width:100%;padding:5px 0;color:#046b5c;cursor:pointer;font-weight:600}
+#benchResults .benchBody{max-width:850px;background:white;padding:clamp(12px,2vw,22px);border:1px solid #d9e5e9;border-radius:12px;margin-top:5px}
+#benchResults h2{margin:0;font-size:19px}#benchResults p{margin:10px 0}
+#benchResults .benchNote{border-left:3px solid #087c70;background:#edfaf7;padding:8px 12px;color:#14534e}
+#benchResults .benchColumns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#benchResults section{border:1px solid #dae6ec;background:#f6f9fb;border-radius:10px;padding:12px}
+#benchResults section+section{border-color:#a4ded2;background:#effbf7}
+#benchResults h3{margin:0 0 9px;font-size:15px}
+#benchResults dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:5px 10px}
+#benchResults dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+#benchResults .benchSmall{font-size:13px;color:#486072;margin-bottom:0}
+@media(max-width:690px){#benchResults .benchColumns{grid-template-columns:1fr}}
