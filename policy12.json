@@ -1,0 +1,6 @@
+{
+  "limit": 0.006,
+  "rule": "N",
+  "span": 1,
+  "carry": true
+}

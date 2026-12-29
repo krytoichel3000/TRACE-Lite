@@ -1,0 +1,47 @@
+#analyst{min-width:0;overflow-wrap:anywhere;border-color:#c5dfdb;background:linear-gradient(115deg,#f3fbfa 0,#fff 80%)}
+.aiTop,.aiHint,.aiConfirmRow,#aiQuestion>div{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}
+#aiHeading{font-size:19px;letter-spacing:-.4px;margin:0}#aiHeading span{color:var(--mint)}
+#aiRef,#aiHint,#aiQuestion small,.aiNote{font-size:12.5px;color:var(--dim)}
+#aiSettings,#aiGemini{font-size:13px;color:var(--mint);font-weight:600;padding:6px 10px}
+#aiSettings i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mint);margin-right:5px}
+#aiGemini:disabled{color:#516875;opacity:.68}
+.aiButtons{display:grid;grid-template-columns:1fr 1.2fr 1.55fr .85fr;gap:6px;margin:14px 0 10px}
+.aiButtons button{font-weight:600;font-size:13px;padding:9px 5px;background:white;border-color:#cddddd}
+.aiButtons button:first-child,.aiButtons button[aria-pressed=true]{background:var(--dark);color:white;border-color:var(--dark)}
+.aiButtons:has([aria-pressed=true]) button[aria-pressed=false]{background:#fff;color:var(--ink);border-color:#cddddd}
+.aiButtons #aiAsk{color:var(--mint);background:#e0f3ef}
+#aiQuestion,#aiPrivacy,#aiResult{border-top:1px solid #d6e4e5;margin-top:12px;padding-top:12px}
+#aiQuestion{padding-bottom:12px}#aiQuestion label{font-weight:600}
+#aiQuestion>div{margin:7px 0}#aiQuery{flex:1;min-width:130px}
+#aiResult{font-size:14px;line-height:1.5}
+#aiResult h3{font-size:14px;letter-spacing:0;margin:14px 0 4px;color:#18524c}
+#aiResult p{margin:4px 0}.aiAnswer{font-weight:600}
+#aiResult .aiFact{padding-left:10px;border-left:3px solid #bbdcd7;margin:8px 0}
+
+.aiSource{display:inline-block;background:#e0f2ed;color:#006556;padding:4px 9px;border-radius:6px;font-size:13px}
+.aiSource.gem{background:#e9efff;color:#284795}
+#aiResult .aiNote,#aiLive:not(:empty){margin:10px 0;line-height:1.45}
+#aiLive:not(:empty){color:#805000}#aiConsent{width:540px}#aiConsent label{display:block;padding:14px;background:#edf7f5;border-radius:8px}
+#aiConsent input{accent-color:var(--mint)}.aiConfirmRow{margin-top:18px}
+@media(max-width:1270px){.aiButtons{grid-template-columns:1fr 1fr}}
+@media(max-width:540px){.aiButtons button{font-size:13px}.aiButtons{gap:5px}#aiConsent{padding:16px}.aiHint{gap:6px}#aiSettings{padding:6px 8px}}
+
+.aiSourceRow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--dim)}
+.aiHide{margin-left:auto;background:transparent;border:0;text-decoration:underline;text-underline-offset:3px;padding:3px;color:var(--dim)}
+.aiSteps,.aiReasons{margin:6px 0 10px;padding:0}
+.aiReasons{padding-left:21px}.aiReasons li{padding:2px 0}.aiReasons li::marker{color:var(--mint)}
+.aiSteps li{display:grid;grid-template-columns:.8fr 1.6fr 1.85fr 1fr;gap:8px;padding:8px 9px;margin-top:3px;background:#edf3f7;font-size:13px;font-variant-numeric:tabular-nums;border-radius:6px}
+.aiSteps li.current{box-shadow:inset 3px 0 var(--mint);background:#ddf4ee}.aiSteps strong{text-align:right}
+.aiPair{display:flex;gap:20px;flex-wrap:wrap;margin-top:13px;padding-top:12px;border-top:1px solid #d8e6e5}
+.aiPair>div{flex:1 1 230px}
+#aiResult .aiPair h3{margin-top:0;color:#865112}#aiResult .aiPair>div:last-child h3{color:#18524c}
+.aiMore{margin-top:14px;border-top:1px solid #d8e6e5;padding:8px 0 0}
+.aiMore summary{color:var(--mint);font-weight:600;cursor:pointer}
+#aiResult .aiNote{max-width:80ch}
+#aiConfirm{accent-color:var(--mint)}
+@media(max-width:1200px){.aiSteps li{grid-template-columns:1fr auto}.aiSteps b{grid-column:1;grid-row:1}.aiSteps time{grid-column:2;grid-row:1;text-align:right}.aiSteps span{grid-column:1;grid-row:2}.aiSteps strong{grid-column:2;grid-row:2}}
+@media(max-width:520px){.aiPair{gap:9px}.aiSourceRow{gap:5px}.aiSourceRow>span{order:3;width:100%}.aiSteps li{grid-template-columns:1fr 1.25fr;font-size:12px}.aiSteps span{grid-column:1/3;padding-right:85px}.aiSteps strong{align-self:end}.aiSteps li{gap:2px}}
+
+#aiQuestion #aiExamples{justify-content:flex-start;gap:6px}
+#aiExamples button{color:var(--mint);border:1px solid #cde4df;border-radius:16px;background:#f5fbfa;padding:4px 11px;font-size:13px}
+#aiExamples button:hover{background:#ddf4ee}

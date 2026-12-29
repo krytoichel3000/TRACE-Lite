@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TRACE Lite v12 · AI Analyst</title><link rel="stylesheet" href="/theme.css">
+<link rel="stylesheet" href="/analyst.css"><script defer src="/analyst.js"></script><script defer src="/investigate.js"></script><script defer src="/ui.js"></script></head>
+<body>
+<header><div class="bar">
+<div class="brand"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path fill="none" stroke="#50e2c2" stroke-width="3" d="M5 28 18 6l13 22H16l6-10"/><circle cx="18" cy="6" r="4" fill="#fff"/><circle cx="5" cy="28" r="4" fill="#50e2c2"/></svg>TRACE <span class="edition">v12</span></div>
+<div class="tag">Follow the money. Reveal the network. Protect the people.</div>
+<div class="tools"><button id="example">Демо</button><label class="upload">↑ Загрузить CSV<input type="file" accept=".csv" id="file"></label><button id="download" disabled>↓ results.csv</button></div>
+</div></header>
+<main>
+<div class="head"><h1>Анализ переводов</h1><div id="source">Локальный режим</div><label class="inputmode"><input id="incomplete" type="checkbox"> Неполные данные</label><a href="/example.csv" download="transactions.csv">Пример CSV</a></div>
+<div role="status" id="status"></div>
+<section id="workspace" hidden>
+<div id="counts"></div>
+<div class="strip"><span id="health"></span><button class="light" id="quality">↓ Качество CSV</button><button class="light" id="queue" aria-pressed="false">Очередь v12</button></div>
+<div class="layout">
+<section class="panel ledger">
+<div class="flex"><h2>Операции <small id="found"></small></h2><button class="light" id="details">↓ Аналитика</button></div>
+<div class="filters"><input id="search" placeholder="ID операции или счёта" aria-label="Поиск"><select id="filter" aria-label="Уровень риска"><option value="">Все уровни</option><option value="высокий">Высокий · 70–100</option><option value="средний">Средний · 40–69</option><option value="нет оценки">Без оценки</option><option value="низкий">Низкий · 0–39</option></select></div>
+<div class="scroll"><table><thead><tr><th>Перевод</th><th>Сумма</th><th><button id="sort">Риск ↓</button></th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="pager"><button id="prev" aria-label="Назад">←</button><span id="page"></span><button id="next" aria-label="Далее">→</button></div>
+</section>
+<div class="case">
+<section class="panel card">
+<div class="flex"><div><div class="label">КАРТОЧКА РАССЛЕДОВАНИЯ</div><h2 id="title"></h2></div><div id="risk"></div></div>
+<div id="parties"></div>
+<div class="tabs" id="tabs"><button data-tab="flow">TRACE Flow <b></b></button><button data-tab="network">Network <b></b></button><button data-tab="memory">Memory <b></b></button></div>
+<div id="analysis"></div>
+<details id="insight"><summary>Профиль и вклад моделей <span id="support"></span></summary>
+<div id="insightbody"></div></details>
+<button id="whatIf">Что изменится, если изменить сумму?</button>
+</section>
+<section id="analyst" class="panel" aria-labelledby="aiHeading">
+<div class="aiTop">
+<div><h2 id="aiHeading">TRACE <span>AI Analyst</span></h2><div id="aiRef"></div></div>
+<button id="aiSettings" aria-expanded="false" aria-controls="aiPrivacy"><i></i> Локальный режим</button>
+</div>
+<div id="aiPrivacy" hidden>
+<strong>Google AI Studio · gemini-3.5-flash-lite</strong>
+<p id="aiStatus">Проверяем локальные настройки…</p>
+<p>В Google можно отправить только категории признаков встроенного демо. Загруженные файлы, номера, суммы, даты и текст вопроса остаются на компьютере. На бесплатном тарифе Google может использовать запросы для улучшения продуктов.</p>
+<button id="aiCheck">Проверить подключение</button>
+</div>
+<div class="aiButtons">
+<button data-focus="risk">Объяснить риск</button>
+<button data-focus="route">Исследовать цепочку</button>
+<button data-focus="report">Сформировать заключение</button>
+<button id="aiAsk" aria-expanded="false" aria-controls="aiQuestion">Спросить AI</button>
+</div>
+<form id="aiQuestion" hidden>
+<label for="aiQuery">Уточните вопрос о выбранном переводе</label>
+<div><input id="aiQuery" maxlength="240" autocomplete="off" placeholder="Почему эта сумма необычна?"><button class="primary">Ответить</button></div>
+<div id="aiExamples" aria-label="Примеры вопросов">
+<button type="button" data-question="Как долго шли переводы?">Сроки</button>
+<button type="button" data-question="Получатель встречался раньше?">История</button>
+<button type="button" data-question="Есть ли законное объяснение?">Альтернатива</button>
+<button type="button" data-question="Какие документы проверить?">Документы</button>
+</div>
+<small>Вопрос обрабатывается в браузере. Поддерживаются темы риска, времени, суммы, связей, истории и проверки.</small>
+</form>
+<div class="aiHint"><span id="aiHint">Внешний анализ выключен</span><button id="aiGemini" disabled>Разобрать с Gemini</button></div>
+<div id="aiLive" role="status" aria-live="polite"></div>
+<div id="aiResult" role="region" aria-label="Ответ помощника" hidden></div>
+</section>
+<section class="panel visual">
+<div class="flex"><h2>Граф связей</h2><div class="switch"><button id="one">1 шаг</button><button id="two">2 шага</button><button id="route">Маршрут</button></div></div>
+<div class="legend"><span>Низкий</span><span>Средний</span><span>Высокий</span><select id="chains" aria-label="Цепочки"></select></div>
+<div id="graph"></div><div id="caption"></div>
+<div id="timeline"></div><div id="links"></div>
+</section>
+<section class="panel explain"><h2>Основания оценки</h2><ol id="why"></ol><div id="other"></div><div id="verify"></div><div id="method"></div></section>
+</div></div>
+</section>
+<footer>TRACE v12 · QUATATHON &nbsp; / &nbsp; Ретроспективный анализ · Одна валюта · Выписки обрабатываются локально. Для встроенного демо возможна разовая отправка категорий признаков с согласия. Балл риска не доказывает нарушение. Решение принимает человек.</footer>
+</main>
+<dialog id="modal"><div class="flex"><h2 id="accountTitle"></h2><button id="close">Закрыть ×</button></div><div id="profile"></div></dialog>
+<dialog id="scenario" aria-labelledby="simTitle">
+<div class="flex"><h2 id="simTitle">Что изменится, если…</h2><button id="cancelSim">Отмена ×</button></div>
+<p>Исследовательская симуляция. Меняется одна сумма в копии выписки. TRACE заново рассчитывает все связи и оценки. Исходная очередь и выгрузка сохраняются.</p>
+<form id="simulate">
+<label for="simAmount">Новая сумма</label>
+<div class="simInput"><input id="simAmount" inputmode="decimal" maxlength="25" autocomplete="off"><button class="primary" id="runSim">Пересчитать</button></div>
+</form>
+<div id="simStatus" role="status"></div>
+<div class="compare"><div id="initial"></div><div id="revised"></div></div>
+<p id="simDelta" aria-live="polite"></p>
+</dialog>
+<dialog id="aiConsent" aria-labelledby="aiConsentTitle">
+<h2 id="aiConsentTitle">Один запрос к Google Gemini</h2>
+<p id="aiScope"></p>
+<p>На Free Tier Google может использовать содержимое для улучшения продуктов. TRACE не меняет тариф. Приложение не может проверить подключение оплаты у вашего проекта.</p>
+<label><input type="checkbox" id="aiConfirm"> Подтверждаю Default Gemini Project без оплаты на Free Tier и разрешаю эту отправку.</label>
+<div class="aiConfirmRow"><button id="aiCancel">Отмена</button><button class="primary" id="aiSend" disabled>Отправить один раз</button></div>
+</dialog>
+</body></html>

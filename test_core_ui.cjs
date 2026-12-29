@@ -1,0 +1,72 @@
+const {chromium}=require('playwright-core'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const folder=process.argv[2],url=process.argv[3],dest=process.argv[4];
+fs.mkdirSync(dest,{recursive:true});
+(async()=>{
+ const b=await chromium.launch({executablePath:process.env.TRACE_TEST_BROWSER||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true,args:['--disable-background-networking','--disable-component-update','--no-first-run']});
+ try{
+ const context=await b.newContext({acceptDownloads:true,locale:'ru-RU',viewport:{width:1440,height:980}});
+ const p=await context.newPage(),errors=[],external=[];
+ p.setDefaultTimeout(65000);
+ p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.dismiss());
+ await p.route('**/*',route=>{const u=route.request().url();if(u.startsWith(url)||u.startsWith('blob:'))return route.continue();external.push(u);return route.abort();});
+ const shot=async name=>p.screenshot({path:path.join(dest,name+'.png'),fullPage:true});
+ const text=async selector=>await p.locator(selector).first().innerText();
+ await p.goto(url);await p.locator('#workspace').waitFor();console.log('demo',await text('#counts'));
+ const file=process.argv[5];
+ const upload=async f=>{const ready=p.waitForResponse(r=>r.url().endsWith('/review'));await p.setInputFiles('#file',f);const res=await ready;return res.status();};
+ assert.equal(await upload(file),200);await p.locator('#workspace').waitFor();
+ const d={csv:fs.readFileSync(path.resolve(folder,'results.csv'),'utf8'),alerts:40};
+ assert.equal((await text('#source')).trim(),path.basename(file));
+ assert.equal(await p.locator('tbody tr').count(),12);
+ await shot('01-overview');
+ const risks=async()=>p.locator('tbody .pill').allTextContents();
+ let a=(await risks()).map(Number);assert.ok(a[0]>=70&&a.every((v,i)=>i===0||v<=a[i-1]));
+ await p.click('#sort');let z=(await risks()).map(Number);assert.ok(z[0]<40&&z.every((v,i)=>i===0||v>=z[i-1]));
+ await p.click('#sort');await p.selectOption('#filter','высокий');assert.equal(await text('#found'),String(d.alerts));
+ await p.selectOption('#filter','');await p.fill('#search','T000552');assert.equal(await text('#found'),'1');
+ await p.click('tbody .idlink');assert.match(await text('#title'),/T000552/);
+ assert.ok(await p.locator('#why li').count()>=1);assert.ok(await p.locator('#graph .node').count()>=3);
+ await p.fill('#search','');const chosen=await p.locator('#chains option').filter({hasText:'T000552'}).first().getAttribute('value');
+ assert.ok(chosen!==null);await p.selectOption('#chains',String(chosen));
+ const chain=await p.locator('#links button').allTextContents();assert.ok(chain.includes('T000554'));
+ await p.click('[data-tab="flow"]');await shot('02-flow');
+ await p.click('#insight summary');assert.match(await text('#insightbody'),/Behavior/);await shot('08-profile');
+ await p.click('#insight summary');await p.click('#queue');assert.equal(await text('#found'),'50');await p.click('#queue');
+ await p.selectOption('#chains',String(chosen));
+ await p.click('[data-tab="network"]');await p.click('#one');assert.ok(await p.locator('#graph .node').count()>=2);
+ await p.click('#two');await shot('03-network');await p.locator('#graph .node').first().click();
+ await p.locator('#modal').waitFor();assert.ok((await text('#profile')).length>30);await shot('04-account');
+ await p.click('#close');await p.click('[data-tab="memory"]');await p.click('#route');await shot('05-memory');
+ await p.setViewportSize({width:1024,height:768});await shot('06-laptop');
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+ await p.setViewportSize({width:390,height:844});await shot('07-mobile');
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+ const save=async k=>{let file=p.waitForEvent('download');await p.click(k);let out=await file;const name=out.suggestedFilename();await out.saveAs(path.join(dest,name));return name;};
+ assert.equal(await save('#download'),'results.csv');assert.equal(await save('#details'),'trace_details.csv');
+ assert.equal(fs.readFileSync(path.join(dest,'results.csv'),'utf8'),d.csv);
+ const demo=fs.readFileSync(file,'utf8').trim().split(/\r?\n/);
+ const xy=await p.evaluate(()=>({rows:dataset.rows.map(r=>[r.transaction_id,r.risk_score,r.reasons.length]),acc:dataset.accounts.map(a=>a.reasons.length),total:dataset.total,paths:dataset.paths.length}));
+ assert.equal(xy.rows.length,1000);assert.equal(xy.acc.length,205);assert.equal(+xy.total,52570190);assert.equal(xy.paths,20);
+ assert.ok([...xy.acc,...xy.rows.map(r=>r[2])].every(v=>v>0&&v<4));
+ assert.deepEqual(xy.rows.map(r=>r.slice(0,2).join(',')),d.csv.trim().split(/\r?\n/).slice(1));
+ for(const [name,contents] of [['empty.csv',''],['duplicate.csv',[demo[0],demo[1],demo[1]].join('\n')]]){
+  assert.equal(await upload({name,mimeType:'text/csv',buffer:Buffer.from(contents)}),400);
+  await p.waitForFunction(()=>document.getElementById('download').disabled);
+ }
+ const result=await upload({name:'error.csv',mimeType:'text/csv',buffer:Buffer.from('transaction_id\nX\n')});
+ assert.equal(result,400);await p.locator('#status').filter({hasText:'Отсутствуют'}).waitFor();
+ assert.equal(await p.locator('#download').isDisabled(),true);assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
+ await p.check('#incomplete');
+ const data='transaction_id,timestamp,sender_account,receiver_account,amount,device_id\nT1,2026-01-01 10:00,A,B,2300,SECRET_DEVICE\nT2,2026-01-01 10:01,A,,110,SECRET_DEVICE\nT3,2026-01-01 10:02,C,D,,\nT4,2026-01-01 10:03,,,7,';
+ assert.equal(await upload({name:'partial.csv',mimeType:'text/csv',buffer:Buffer.from(data)}),200);
+ await p.locator('#workspace').waitFor();assert.ok(await p.isDisabled('#download'));
+ await p.fill('#search','T2');assert.equal(await p.locator('#graph .node').count(),0);
+ await p.fill('#search','T3');assert.equal(await p.locator('#graph .node').count(),2);
+ await p.fill('#search','T4');assert.match(await text('#risk'),/н.д/);await p.fill('#search','');
+ assert.equal(await save('#quality'),'quality.csv');await p.setViewportSize({width:1440,height:980});await shot('09-partial');
+ assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
+ const snapshot={verified:['1000 IDs and scores match UI','205 accounts, all reasons','20 chains','sort, search, graph 1-2','invalid header, duplicate, empty, incomplete','desktop, laptop, mobile','CSV bytes'],name:b.version(),count:d.csv.trim().split('\n').length-1,alerts:d.alerts,chain,all_tests:true,external_requests:external,errors};
+ fs.writeFileSync(path.join(dest,'browser.json'),JSON.stringify(snapshot,null,2)); console.log(snapshot);
+ }finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1;});
+

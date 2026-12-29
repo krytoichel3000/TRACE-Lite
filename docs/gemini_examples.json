@@ -1,0 +1,24 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "updated": "2026-12-29T16:27:51.980307+00:00",
+  "checks": [
+    {
+      "test": "route",
+      "result": {
+        "hypothesis": "transit",
+        "alternative": "ordinary",
+        "check": "verify_route",
+        "lead": "flow"
+      }
+    },
+    {
+      "test": "network",
+      "result": {
+        "hypothesis": "insufficient",
+        "alternative": "ordinary",
+        "check": "verify_documents",
+        "lead": "network"
+      }
+    }
+  ]
+}

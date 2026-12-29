@@ -1,0 +1,17 @@
+{
+  "weights": [
+    2,
+    0,
+    0,
+    0,
+    4
+  ],
+  "parts": [
+    "size",
+    "relative",
+    "pulse",
+    "collective",
+    "general"
+  ],
+  "method": "20004"
+}

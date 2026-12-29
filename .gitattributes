@@ -1,0 +1,4 @@
+*.csv -text
+*.gz -text
+*.png -text
+*.cmd text eol=crlf
