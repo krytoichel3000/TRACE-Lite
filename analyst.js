@@ -7,23 +7,24 @@ const analyst=(()=>{
  const themes=[
   ['legal',/при каких обстоятельствах|законн|легальн|невинов|обычн(ая|ый) (опер|плат)|альтернатив/],
   ['action',/рекоменд|документ|проверить|делать|дальше провер/],
-  ['limits',/доказ|точност|уверен|винов|огранич|довер|мошенник/],
-  ['scheme',/схем|гипотез|верси/],
+  ['limits',/доказ|точност|уверен|винов|огранич|довер|мошенн/],
+  ['scheme',/схем|гипотез|верси|транзит.*(?:или|поставщик)|поставщик.*транзит/],
   ['time',/врем|долго|длитель|когда|прошло|минут|секунд|интервал|часа|срок|во сколько/],
   ['memory',/медиан|необычн|обычн.*сумм|истори|раньше|впервые|новый получател|памят|memory|привычн|встречал/],
-  ['network',/контрагент|сколько отправител|сколько получател|связ|сосед|граф|network/],
+  ['network',/контрагент|(?:сколько|число|количество)\s+(?:(?:разных|уникальных|различных)\s+)?(?:отправител|получател)|связ|сосед|граф|network/],
+  ['route',/(?:^|\s)кому(?:\s|[?]|$)|кто (?:получил|отправил|перев[её]л|получатель|отправитель)|на какой сч[её]т|куда|остал.*после первого перевода|разниц.*сумм/],
   ['flow',/дол[яю]|процент|сопостав|flow|транзит|ушло дальше|часть сумм|%/],
-  ['route',/цепоч|путь|маршрут|посредник|куда|откуда/],
+  ['route',/цепоч|путь|маршрут|посредник/],
   ['amount',/сумм|размер (?:перевода|платежа)|сколько (?:переве|поступи|заплати|денег|тенге|средств)/],
   ['risk',/балл|риск|причин|подозр|почему|объясн|оценк/],
  ];
  function topic(q){
-  if(/(?:возраст|сколько лет|телефон|адрес|фамили|паспорт|имя владельца|кто владелец|где жив[её]т|курс валют|остаток на сч[её]те)/i.test(q))return 'unknown';
+  if(/(?:возраст|сколько лет|телефон|адрес|фамили|паспорт|имя владельца|кто владелец|где жив[её]т|курс валют|остаток на сч[её]те|баланс|комисси)/i.test(q))return 'unknown';
   const cited=q.toUpperCase().match(/\b(?:T\d{5,}|ACC\d+)\b/g)||[];
   const mode=themes.find(([,r])=>r.test(q.toLowerCase()))?.[0]||'unknown';
   const permitted=[active.transaction_id,active.sender_account,active.receiver_account].map(s=>s.toUpperCase());
   // IDs never leave the browser. Questions about other steps only refer to the selected route.
-  if(['route','time'].includes(mode)&&active.full){
+  if(['route','time','amount'].includes(mode)&&active.full){
    for(const i of trail()){
     const r=rows[i];permitted.push(...[r.transaction_id,r.sender_account,r.receiver_account].map(s=>s.toUpperCase()));
    }
@@ -66,14 +67,61 @@ const analyst=(()=>{
   const [units,fraction]=value.split('.');
   return units.replace(/\B(?=(\d{3})+(?!\d))/g,'\u202f')+(fraction?','+fraction:'');
  }
- function intervalAnswer(data){
-  if(!['route','time'].includes(data.focus)||el('aiQuestion').hidden)return data.answer;
-  const cited=el('aiQuery').value.toUpperCase().match(/\bT\d{5,}\b/g)||[];
+ function difference(a,b){
+  // Decimal subtraction without rounding the source amounts to whole tenge.
+  const parts=[a,b].map(v=>cents(v).replace(/\s/g,'').split(','));
+  const digits=Math.max(...parts.map(p=>(p[1]||'').length));
+  const [x,y]=parts.map(([i,f=''])=>BigInt(i+f.padEnd(digits,'0')));
+  const s=String(x>=y?x-y:y-x).padStart(digits+1,'0');
+  return digits?cents(s.slice(0,-digits)+'.'+s.slice(-digits)):cents(s);
+ }
+ function questionAnswer(data){
+  if(el('aiQuestion').hidden)return data.answer;
+  const q=el('aiQuery').value.toLowerCase(),steps=data.steps;
+  const cited=q.toUpperCase().match(/\bT\d{5,}\b/g)||[];
+  if(data.focus==='unknown'){
+   if(/комисси/.test(q))return 'В данных нет отдельного поля комиссии. Разница сумм двух переводов не доказывает списание комиссии.';
+   if(/возраст|сколько лет/.test(q))return 'Возраст человека в выписке не указан. Срок существования счёта не показывает возраст владельца.';
+   if(/баланс|остаток на сч/.test(q))return 'В выписке нет начального баланса. Остаток на счёте определить нельзя.';
+   if(cited.some(id=>!rows.some(row=>String(row.transaction_id).toUpperCase()===id)))return 'Указанный ID не найден в этой выписке.';
+   return data.answer;
+  }
+  if(data.focus==='limits'&&/мошенн|винов|доказ/.test(q))return 'По выписке нельзя установить факт мошенничества. '+data.limits;
+  if(data.focus==='scheme'&&/транзит/.test(q))return data.hypothesis;
+  if(cited.length>2)return 'Укажите один перевод или два шага текущего маршрута.';
+  const target=id=>steps.find(s=>s.transaction_id.toUpperCase()===id)||
+    (active.transaction_id.toUpperCase()===id?active:null);
+  const row=cited.length?target(cited[0]):active;
+  if(!row)return 'Выберите указанный перевод в таблице операций.';
+  if(data.focus==='amount'&&cited.length===1&&row!==active)return 'Сумма перевода '+row.transaction_id+' — '+cents(row.amount)+'. '+row.sender_account+' → '+row.receiver_account+'.';
+  if(data.focus==='route'&&/кому|кто (?:получ|отправ|перев)|на какой сч[её]т|куда|откуда/.test(q)){
+   const i=steps.findIndex(s=>s.transaction_id===row.transaction_id);
+   const next=i<0?null:steps[i+1];
+   return row.transaction_id+' · '+row.sender_account+' → '+row.receiver_account+' · '+cents(row.amount)+'. '+
+    (next?'Следующий перевод в возможной цепочке — '+next.transaction_id+' на счёт '+next.receiver_account+'.':'В выбранном маршруте следующего шага нет.');
+  }
+  if(data.focus==='route'&&/сколько|число|количество/.test(q)&&/перевод|операци|транзакци|шаг/.test(q))
+   return steps.length?'Переводов в выбранной цепочке — '+steps.length+'. '+data.summary:data.summary;
+  if(data.focus==='flow'&&/сколько денег|какую сумму|сколько средств/.test(q)){
+   const i=steps.findIndex(s=>s.transaction_id===row.transaction_id);
+   const next=i<0?null:steps[i+1];
+   return next?'Следующий перевод '+next.transaction_id+' — '+cents(next.amount)+'. '+data.answer:'Следующий перевод по маршруту не установлен. '+data.answer;
+  }
+  if((data.focus==='route'&&/остал|разниц/.test(q))||(data.focus==='amount'&&cited.length===2)){
+   if(cited.length===1)return 'Для сравнения укажите ID двух переводов из выбранной цепочки.';
+   const pair=cited.length===2?cited.map(target):steps.slice(0,2);
+   if(!pair[0]||!pair[1]||pair[0]===pair[1])return 'Для сравнения нужны два разных перевода в одной цепочке.';
+   const [a,b]=pair;
+   return 'Разница сумм '+a.transaction_id+' и '+b.transaction_id+' — '+difference(a.amount,b.amount)+'. Остаток на счёте неизвестен.';
+  }
+  if(!['route','time'].includes(data.focus))return data.answer;
   if(cited.length===1&&data.focus==='time'){
    const one=data.steps.find(s=>s.transaction_id.toUpperCase()===cited[0]);
    if(one)return 'Время перевода '+one.transaction_id+' — '+one.timestamp+'. '+data.summary;
   }
-  if(cited.length!==2)return data.answer;
+  if(data.focus==='time'&&cited.length===0&&/перв.*последн/.test(q)&&steps.length>1)
+   return 'От '+steps[0].transaction_id+' до '+steps.at(-1).transaction_id+' прошло '+elapsed(steps.reduce((n,s)=>n+(s.seconds||0),0))+'.';
+  if(cited.length!==2||data.focus!=='time')return data.answer;
   const positions=cited.map(s=>data.steps.findIndex(step=>step.transaction_id.toUpperCase()===s));
   if(positions.includes(-1)||positions[0]===positions[1])return 'Для сравнения нужны два разных перевода в выбранной цепочке.';
   const start=Math.min(...positions),end=Math.max(...positions);
@@ -95,7 +143,7 @@ const analyst=(()=>{
   if(data.insufficient){node(box,'p',data.answer);node(box,'p',data.decision,'aiNote');return}
   const names={legal:'Законное объяснение',scheme:'Гипотеза',action:'Рекомендуемая проверка',limits:'Ограничения',route:'Возможный маршрут',time:'Время переводов',risk:'Оценка TRACE',report:'Заключение',amount:'Сравнение сумм',memory:'История отправителя',network:'Связи счетов',flow:'Движение средств',unknown:'Уточните вопрос'};
   const section=(parent,label,text,style='')=>{node(parent,'h3',label);node(parent,'p',text,style)};
-  section(box,names[data.focus]||'Факты по выписке',intervalAnswer(data),'aiAnswer');
+  section(box,names[data.focus]||'Факты по выписке',questionAnswer(data),'aiAnswer');
   if(data.focus==='unknown'){
    node(box,'p','По другому переводу откройте его карточку. Для сравнения времени укажите два ID из текущей цепочки.','aiNote');
    return;

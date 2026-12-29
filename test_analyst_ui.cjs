@@ -69,6 +69,30 @@ const keyless=async()=>{const status=await (await fetch(url+'/ai/status')).json(
   assert.match(await txt('.aiAnswer'),/19:30:33/);
   await form('Сколько времени прошло от T000554 до T000556?');
   assert.match(await txt('.aiAnswer'),/38 мин 48 с/);
+  for(const [q,expected] of [
+   ['Кому ушли деньги?',/ACC0054 → ACC0141/],
+   ['Сумма перевода T000554?',/T000554.*646\s000/],
+   ['Сколько денег ушло дальше?',/646\s000.*94,58%/],
+   ['Сколько было переводов в цепочке?',/цепочке — 5/],
+   ['Сколько разных отправителей у получателя?',/ACC0141 разных отправителей — 1\./],
+   ['Сколько времени прошло между первым и последним переводом?',/T000552.*T000558.*1 ч 23 мин 08 с/],
+   ['Это точно мошенничество?',/нельзя установить факт/],
+   ['Какая сумма осталась после первого перевода?',/37\s000.*Остаток на счёте неизвестен/],
+   ['Сравни суммы T000555 и T000554',/17\s400/],
+   ['Какой размер комиссии?',/нет отдельного поля комиссии/],
+   ['Сколько лет получателю?',/Возраст человека.*не указан/],
+   ['Была ли транзакция T999999?',/ID не найден/]
+  ]){
+   await form(q+' QUESTION_MARKER');assert.match(await txt('.aiAnswer'),expected,q);
+  }
+  await form('Это транзит или оплата поставщику?');
+  assert.match(await txt('#aiResult'),/поставщиками/);
+  await p.selectOption('#chains','9');
+  const outside=await form('Сумма перевода T000558?');
+  assert.equal(outside.focus,'unknown');
+  await choose('T000552');
+  if(await el('#aiQuestion').isHidden())await click('#aiAsk');
+  checks.push('Route-specific amounts, counterparties and justified refusals');
   await action('#aiExamples [data-question*="раньше"]');await shot('ai-question');
   assert.match(await txt('.aiAnswer'),/Истории мало/);
   assert.match(await txt('#aiResult'),/длинной историей/);
