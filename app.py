@@ -165,7 +165,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path=='/demo':return self.send_json(demo_data(EXAMPLE.read_bytes()))
         if self.path=='/example.csv':return self.send(EXAMPLE.read_bytes(),'text/csv')
         if self.path in ['/','/ui.js','/theme.css','/investigate.js']:
-            path,mime={'/':('index.html','text/html'),'/ui.js':('ui.js','text/javascript'),'/investigate.js':('investigate.js','text/javascript'),'/theme.css':('theme.css','text/css')}[self.path]
+            path,mime={'/':('index-local.html','text/html'),'/ui.js':('ui.js','text/javascript'),'/investigate.js':('investigate.js','text/javascript'),'/theme.css':('theme.css','text/css')}[self.path]
             return self.send((HERE/path).read_bytes(),mime)
         self.send_error(404)
     def do_POST(self):
