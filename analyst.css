@@ -2,7 +2,7 @@
 .aiTop,.aiHint,.aiConfirmRow,#aiQuestion>div{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}
 #aiHeading{font-size:19px;letter-spacing:-.4px;margin:0}#aiHeading span{color:var(--mint)}
 #aiRef,#aiHint,#aiQuestion small,.aiNote{font-size:12.5px;color:var(--dim)}
-#aiSettings,#aiGemini{font-size:13px;color:var(--mint);font-weight:600;padding:6px 10px}
+#aiConnect,#aiSettings,#aiGemini{font-size:13px;color:var(--mint);font-weight:600;padding:6px 10px}
 #aiSettings i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mint);margin-right:5px}
 #aiGemini:disabled{color:#516875;opacity:.68}
 .aiButtons{display:grid;grid-template-columns:1fr 1.2fr 1.55fr .85fr;gap:6px;margin:14px 0 10px}

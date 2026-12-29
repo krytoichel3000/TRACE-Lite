@@ -15,7 +15,11 @@ from gemini_gateway import Issue, ERRORS, MODEL
 from ai_analyst import investigate, probes, FOCI
 from ai_setup import setup
 from functools import lru_cache
-from threading import RLock
+from threading import RLock, Thread, Lock
+from concurrent.futures import Future
+from queue import Queue, Empty
+from ai_setup import private_prompt
+from gemini_gateway import Gemini
 
 from analysis12 import assess
 # Keep the LightGBM evaluation serialized. A slow cloud request cannot block
@@ -36,6 +40,51 @@ def demo_data(raw):
     return local_assess(raw)
 
 class Server(ThreadingHTTPServer):
+    prompts=None
+
+    def enable_connect(self):
+        self.prompts=Queue()
+        self.connect_lock=Lock()
+
+    def connect_gemini(self):
+        if not self.connect_lock.acquire(blocking=False):
+            raise Issue("busy")
+        try:
+            if self.gemini.configured:
+                return
+            reply=Future()
+            self.prompts.put(reply)
+            key=reply.result()
+            if key is None:
+                raise Issue("dialog")
+            if not key:
+                return
+            candidate=Gemini(key)
+            for _ in probes(candidate,2,local_assess):
+                pass
+            self.gemini=candidate
+        finally:
+            self.connect_lock.release()
+
+    def serve_desktop(self):
+        # Tk needs the main thread. Local requests continue during key entry.
+        worker=Thread(target=self.serve_forever,daemon=True)
+        worker.start()
+        try:
+            while worker.is_alive():
+                try:
+                    reply=self.prompts.get(timeout=.25)
+                except Empty:
+                    continue
+                try:
+                    reply.set_result(private_prompt())
+                except Exception:
+                    reply.set_exception(Issue("dialog"))
+                finally:
+                    del reply
+        finally:
+            self.shutdown()
+
     def handle_error(self,request,client_address):
         # HTTP input and provider messages must not appear in console logs.
         pass
@@ -58,6 +107,12 @@ class Handler(BaseHTTPRequestHandler):
         client=self.server.gemini
         try:
             size=int(self.headers.get("Content-Length","0"))
+            if self.path=="/ai/connect":
+                if size!=0 or self.server.prompts is None:
+                    return self.send_json({"error":"Подключение недоступно."},403)
+                self.server.connect_gemini()
+                api=self.server.gemini
+                return self.send_json(dict(configured=api.configured,verified=api.verified))
             consent=self.headers.get("X-Trace-Consent")=="one-free-tier-request"
             if self.path=="/ai/check":
                 if not consent or size!=0:
@@ -104,7 +159,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path=='/ai/status':
             if not self.local():return self.send_error(403)
             api=self.server.gemini
-            return self.send_json(dict(configured=api.configured,verified=api.verified,model=MODEL))
+            return self.send_json(dict(configured=api.configured,verified=api.verified,model=MODEL,canConnect=self.server.prompts is not None))
         if self.path in ('/analyst.js','/analyst.css'):
             return self.send((HERE/self.path[1:]).read_bytes(),'text/javascript' if self.path.endswith('.js') else 'text/css')
         if self.path=='/demo':return self.send_json(demo_data(EXAMPLE.read_bytes()))
@@ -114,7 +169,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send((HERE/path).read_bytes(),mime)
         self.send_error(404)
     def do_POST(self):
-        if self.path in ('/ai/check','/ai/analyst'):return self.ai_post()
+        if self.path in ('/ai/check','/ai/analyst','/ai/connect'):return self.ai_post()
         if self.path not in ('/review','/simulate'):return self.send_error(404)
         if self.headers.get('Origin') not in (None,'http://127.0.0.1:'+str(self.server.server_port),'http://localhost:'+str(self.server.server_port)):
             return self.send_error(403)
@@ -137,7 +192,13 @@ if __name__=='__main__':
     else:
         server=Server(('127.0.0.1',int(os.environ.get('TRACE_PORT',8812))),Handler)
         server.gemini=setup('--setup' in sys.argv,'--record-check' in sys.argv)
+        if '--allow-connect' in sys.argv:
+            server.enable_connect()
         if '--open' in sys.argv:
             import webbrowser
             webbrowser.open('http://127.0.0.1:'+str(server.server_port))
-        print('http://127.0.0.1:'+str(server.server_port),flush=True);server.serve_forever()
+        print('http://127.0.0.1:'+str(server.server_port),flush=True)
+        if server.prompts is None:
+            server.serve_forever()
+        else:
+            server.serve_desktop()

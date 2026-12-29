@@ -11,7 +11,8 @@ MODEL = "gemini-3.5-flash-lite"
 HOST = "generativelanguage.googleapis.com"
 PATH = "/v1beta/models/" + MODEL + ":generateContent"
 ERRORS = {
-    "no_key": "Ключ не задан. Запустите start.cmd для скрытого ввода.",
+    "no_key": "Ключ не задан. Выберите «Подключить Gemini» в TRACE AI Analyst.",
+    "dialog": "Не удалось открыть окно ввода ключа. Проверьте установку Tkinter. Локальный анализ доступен.",
     "format": "Локальная проверка формата не прошла. Вставьте только ключ, без команды, пробелов и переносов. Запрос не отправлен.",
     "key": "Google отклонил авторизацию (HTTP 401). Проверьте ключ в AI Studio.",
     "rejected": "Google не принял ключ. Проверьте его актуальность и ограничения в AI Studio.",

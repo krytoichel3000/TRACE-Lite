@@ -3,6 +3,7 @@ const analyst=(()=>{
  const el=id=>document.getElementById(id);
  const box=el('aiResult'),status=el('aiLive'),confirm=el('aiConsent');
  let config={configured:false},active=null,upload=false,focus='risk',job=null,pending=null,dirty=false;
+ let connecting=false;
  const themes=[
   ['legal',/при каких обстоятельствах|законн|легальн|невинов|обычн(ая|ый) (опер|плат)|альтернатив/],
   ['action',/рекоменд|документ|проверить|делать|дальше провер/],
@@ -30,7 +31,10 @@ const analyst=(()=>{
   return cited.some(id=>!permitted.includes(id))?'unknown':mode;
  }
  function settings(){
-  el('aiStatus').textContent=config.verified?'Есть проверенный ответ Gemini в этой сессии.':config.configured?'Ключ доступен серверу. Подключение пока не подтверждено.':'Ключ не задан. Для скрытого ввода запустите start.cmd.';
+  el('aiStatus').textContent=config.verified?'Есть проверенный ответ Gemini в этой сессии.':config.configured?'Ключ доступен серверу. Подключение пока не подтверждено.':config.canConnect?'Работаем локально. Подключение Gemini необязательно.':'Автономный запуск. Для подключения Gemini используйте start.cmd.';
+  el('aiConnect').hidden=!config.canConnect||config.configured||upload;
+  el('aiConnect').disabled=connecting||!!job;
+  el('aiGemini').hidden=!el('aiConnect').hidden;
   el('aiCheck').disabled=!config.configured||!!job;
   el('aiGemini').disabled=!config.configured||upload||!active?.full||!!job||dirty||focus==='unknown';
   el('aiHint').textContent=upload?'Загруженный файл · только локально':!active?.full?'Недостаточно данных для Gemini':
@@ -203,6 +207,21 @@ const analyst=(()=>{
  el('aiSend').onclick=()=>{
   if(!el('aiConfirm').checked||!pending)return;
   const mode=pending;pending=null;confirm.close();el('aiConfirm').checked=false;run(mode,true);
+ };
+ el('aiConnect').onclick=async()=>{
+  if(connecting||upload||!config.canConnect||config.configured)return;
+  connecting=true;settings();
+  status.textContent='В отдельном окне TRACE подтвердите проверку или выберите «Только локально».';
+  try{
+   const res=await fetch('/ai/connect',{method:'POST',headers:{'X-Trace-Action':'analyst'}});
+   const data=await res.json();
+   if(!res.ok){status.textContent=data.error||'Доступен локальный режим.';return}
+   Object.assign(config,data);
+   status.textContent=data.verified?'Gemini подключён. Каждая отправка требует подтверждения.':
+    data.configured?'Ключ доступен. Проверьте подключение.':'Продолжаем локально.';
+  }catch{
+   status.textContent='Не удалось подключить Gemini. Локальный анализ доступен.';
+  }finally{connecting=false;settings()}
  };
  el('aiGemini').onclick=()=>askConsent(focus);
  el('aiCheck').onclick=()=>askConsent('check');
